@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Car Game</title>
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #87CEEB;
+    font-family: Arial;
+}
+
+.controls {
+    position: fixed;
+    bottom: 20px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+}
+
+.btn {
+    width: 70px;
+    height: 70px;
+    background: linear-gradient(145deg, #333, #555);
+    border-radius: 50%;
+    color: white;
+    font-size: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+
+#start {
+    position: fixed;
+    top: 40%;
+    width: 100%;
+    text-align: center;
+}
+
+#start button {
+    font-size: 22px;
+    padding: 15px 30px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="start">
+    <button onclick="startGame()">▶️ ابدأ اللعبة</button>
+</div>
+
+<div class="controls">
+    <div class="btn" id="left">◀</div>
+    <div class="btn" id="right">▶</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+
+<script>
+let scene, camera, renderer, car, engineSound;
+let direction = 0;
+let speed = 0.2;
+let started = false;
+
+/* بدء اللعبة */
+function startGame() {
+    document.getElementById("start").style.display = "none";
+    init();
+    animate();
+    engineSound.play();
+}
+
+/* تهيئة */
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+
+    camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, -10);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 1);
+    sun.position.set(10, 20, 10);
+    scene.add(sun);
+
+    /* الطريق */
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 400),
+        new THREE.MeshStandardMaterial({ color: 0x2b2b2b })
+    );
+    road.rotation.x = -Math.PI/2;
+    road.position.z = 150;
+    scene.add(road);
+
+    /* الأرض */
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(60, 400),
+        new THREE.MeshStandardMaterial({ color: 0x4CAF50 })
+    );
+    ground.rotation.x = -Math.PI/2;
+    ground.position.z = 150;
+    scene.add(ground);
+
+    /* السيارة (واقعية الشكل) */
+    car = new THREE.Group();
+
+    const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.5, 3),
+        new THREE.MeshStandardMaterial({ color: 0xff0000, metalness: 0.6 })
+    );
+    body.position.y = 0.5;
+
+    const top = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.4, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0xff5555 })
+    );
+    top.position.set(0, 0.85, -0.2);
+
+    car.add(body, top);
+    scene.add(car);
+
+    /* مبانٍ واقعية */
+    for (let i = 0; i < 50; i++) {
+        const h = Math.random() * 8 + 4;
+        const building = new THREE.Mesh(
+            new THREE.BoxGeometry(4, h, 4),
+            new THREE.MeshStandardMaterial({ color: 0x999999 })
+        );
+        building.position.x = Math.random() > 0.5 ? 10 : -10;
+        building.position.y = h/2;
+        building.position.z = i * 8;
+        scene.add(building);
+    }
+
+    /* صوت المحرك */
+    const listener = new THREE.AudioListener();
+    camera.add(listener);
+
+    engineSound = new THREE.Audio(listener);
+    const audioLoader = new THREE.AudioLoader();
+    audioLoader.load(
+        "https://cdn.pixabay.com/audio/2022/03/15/audio_3a3f39f74a.mp3",
+        buffer => {
+            engineSound.setBuffer(buffer);
+            engineSound.setLoop(true);
+            engineSound.setVolume(0.4);
+        }
+    );
+
+    /* التحكم */
+    left.ontouchstart = () => direction = 0.15;
+    left.ontouchend = () => direction = 0;
+    right.ontouchstart = () => direction = -0.15;
+    right.ontouchend = () => direction = 0;
+
+    addEventListener("keydown", e => {
+        if (e.key === "ArrowLeft") direction = 0.15;
+        if (e.key === "ArrowRight") direction = -0.15;
+    });
+    addEventListener("keyup", () => direction = 0);
+
+    addEventListener("resize", () => {
+        camera.aspect = innerWidth/innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+    });
+}
+
+/* الحركة */
+function animate() {
+    requestAnimationFrame(animate);
+
+    car.position.z += speed;
+    car.position.x += direction;
+    car.position.x = Math.max(-4, Math.min(4, car.position.x));
+
+    camera.position.z = car.position.z - 10;
+    camera.position.x = car.position.x;
+    camera.lookAt(car.position);
+
+    renderer.render(scene, camera);
+}
+</script>
+
+</body>
+</html>
